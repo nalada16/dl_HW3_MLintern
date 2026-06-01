@@ -158,13 +158,11 @@ class myTransformer(nn.Module):
                 nn.Dropout(0.05),
             ]))
 
-        self.norm = nn.LayerNorm(dim)
-
     def forward(self, x):
         for norm1, attn, drop1, norm2, ffn, drop2 in self.layers:
             x = drop1(attn(norm1(x))) + x
             x = drop2(ffn(norm2(x))) + x
-        return self.norm(x)
+        return x
 
 
 # ─────────────────────────────────────────────────────────────
