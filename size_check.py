@@ -39,9 +39,11 @@ PATCH_SIZE  = 4
 NUM_CLASSES = 10
 
 # Current best config — update this after each new "keep"
-BASELINE = dict(layers=9, heads=16, head_dim=4, mlp_dim=72, hidden_dim=64)
-BASELINE_COMMIT = "341da03"
-BASELINE_ACC    = 0.6872
+# NOTE: this is the ORIGINAL, pre-autoresearch assignment template (over the
+# 1MB cap as-is). It is the starting point for this run, not a "keep".
+BASELINE = dict(layers=6, heads=4, head_dim=64, mlp_dim=128, hidden_dim=64)
+BASELINE_COMMIT = "d65b284"
+BASELINE_ACC    = 0.6128
 
 
 # ── Model classes (same as test.py, no training side-effects) ────────────────

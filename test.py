@@ -103,20 +103,15 @@ class myFFN(nn.Module):
 # ║  DO NOT use torch.nn.MultiheadAttention()               ║
 # ╚══════════════════════════════════════════════════════════╝
 class myAttention(nn.Module):
-    def __init__(self, input_dim, heads, head_dim, attn_dropout=0.1):
+    def __init__(self, input_dim, heads, head_dim):
         super().__init__()
         self.heads = heads
         self.head_dim = head_dim
         inner_dim = heads * head_dim
         self.scale = head_dim ** -0.5
-        self.attn_drop = nn.Dropout(attn_dropout)
 
         self.to_qkv = nn.Linear(input_dim, inner_dim * 3, bias=False)
         self.to_out = nn.Linear(inner_dim, input_dim)
-        # GPT-2 style init: smaller variance for stable attention
-        nn.init.normal_(self.to_qkv.weight, std=0.02)
-        nn.init.normal_(self.to_out.weight, std=0.02)
-        nn.init.zeros_(self.to_out.bias)
 
     def forward(self, x):
         b, n, _ = x.shape
@@ -129,7 +124,7 @@ class myAttention(nn.Module):
         )
 
         dots = torch.einsum('bhid,bhjd->bhij', q, k) * self.scale
-        attn = self.attn_drop(dots.softmax(dim=-1))
+        attn = dots.softmax(dim=-1)
 
         out = torch.einsum('bhij,bhjd->bhid', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
@@ -145,24 +140,26 @@ class myTransformer(nn.Module):
     def __init__(self, dim, heads, dim_head, mlp_dim):
         super().__init__()
 
-        num_layers = 9  # ← 可調整層數
+        num_layers = 6  # ← 可調整層數
 
         self.layers = nn.ModuleList([])
         for _ in range(num_layers):
             self.layers.append(nn.ModuleList([
                 nn.LayerNorm(dim),
-                myAttention(dim, heads, dim_head, attn_dropout=0.20),
-                nn.Dropout(0.05),
+                myAttention(dim, heads, dim_head),
+                nn.Dropout(0.1),
                 nn.LayerNorm(dim),
                 myFFN(dim, mlp_dim),
-                nn.Dropout(0.05),
+                nn.Dropout(0.1),
             ]))
+
+        self.norm = nn.LayerNorm(dim)
 
     def forward(self, x):
         for norm1, attn, drop1, norm2, ffn, drop2 in self.layers:
             x = drop1(attn(norm1(x))) + x
             x = drop2(ffn(norm2(x))) + x
-        return x
+        return self.norm(x)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -210,16 +207,11 @@ model = myViT(
     input_size  = input_size,
     patch_size  = patch_size,
     hidden_dim  = 64,   # ← Token embedding 維度
-    heads       = 16,   # ← Attention head 數量
-    head_dim    = 4,    # ← 每個 head 的維度
-    mlp_dim     = 72,   # ← FFN 中間層維度
+    heads       = 4,    # ← Attention head 數量
+    head_dim    = 64,   # ← 每個 head 的維度
+    mlp_dim     = 128,  # ← FFN 中間層維度
     num_classes = num_classes,
 ).to(device)
-
-# Smaller-variance init for CLS + positional embedding (default torch.randn is std=1, too large)
-with torch.no_grad():
-    nn.init.normal_(model.cls_token,     std=0.02)
-    nn.init.normal_(model.pos_embedding, std=0.02)
 
 # 模型大小確認（目標 < 1MB = 250K params）
 total_params = sum(p.numel() for p in model.parameters())
