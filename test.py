@@ -112,7 +112,7 @@ class myAttention(nn.Module):
 
         self.to_qkv = nn.Linear(input_dim, inner_dim * 3, bias=False)
         self.to_out = nn.Linear(inner_dim, input_dim)
-        self.attn_drop = nn.Dropout(0.2)
+        self.attn_drop = nn.Dropout(0.3)
 
     def forward(self, x):
         b, n, _ = x.shape
