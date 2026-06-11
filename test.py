@@ -92,6 +92,12 @@ class myFFN(nn.Module):
             nn.Linear(hidden_dim, input_dim)
         )
 
+        # zero-init the residual-branch output projection (Fixup/ReZero-style):
+        # each block starts as an identity map, easing optimization in deep
+        # pre-LN transformers trained from scratch for few epochs.
+        nn.init.zeros_(self.ffn[-1].weight)
+        nn.init.zeros_(self.ffn[-1].bias)
+
     def forward(self, x):
         out = self.ffn(x)
         return out
@@ -113,6 +119,12 @@ class myAttention(nn.Module):
         self.to_qkv = nn.Linear(input_dim, inner_dim * 3, bias=False)
         self.to_out = nn.Linear(inner_dim, input_dim)
         self.attn_drop = nn.Dropout(0.4)
+
+        # zero-init the residual-branch output projection (Fixup/ReZero-style):
+        # each block starts as an identity map, easing optimization in deep
+        # pre-LN transformers trained from scratch for few epochs.
+        nn.init.zeros_(self.to_out.weight)
+        nn.init.zeros_(self.to_out.bias)
 
     def forward(self, x):
         b, n, _ = x.shape
