@@ -118,7 +118,15 @@ class myAttention(nn.Module):
 
         self.to_qkv = nn.Linear(input_dim, inner_dim * 3, bias=False)
         self.to_out = nn.Linear(inner_dim, input_dim)
-        self.attn_drop = nn.Dropout(0.4)
+        # DropAttention (structured, zero-param): instead of i.i.d. element
+        # dropout on the attention matrix (which mostly perturbs many
+        # queries' weights on the SAME key only slightly), drop entire
+        # KEY COLUMNS per (batch, head) -- the same set of key positions is
+        # masked out for every query. This forces each query to redistribute
+        # its full attention mass over a different subset of tokens each
+        # step, encouraging broader/diverse token mixing rather than
+        # over-reliance on a few "shortcut" patches.
+        self.attn_drop_p = 0.4
 
         # zero-init the residual-branch output projection (Fixup/ReZero-style):
         # each block starts as an identity map, easing optimization in deep
@@ -137,7 +145,11 @@ class myAttention(nn.Module):
         )
 
         dots = torch.einsum('bhid,bhjd->bhij', q, k) * self.scale
-        attn = self.attn_drop(dots.softmax(dim=-1))
+        attn = dots.softmax(dim=-1)
+        if self.training:
+            keep = (torch.rand(b, h, 1, n, device=x.device) >= self.attn_drop_p).float()
+            attn = attn * keep
+            attn = attn / (attn.sum(dim=-1, keepdim=True) + 1e-8)
 
         out = torch.einsum('bhij,bhjd->bhid', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
