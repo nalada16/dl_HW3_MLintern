@@ -112,6 +112,7 @@ class myAttention(nn.Module):
 
         self.to_qkv = nn.Linear(input_dim, inner_dim * 3, bias=False)
         self.to_out = nn.Linear(inner_dim, input_dim)
+        self.attn_drop = nn.Dropout(0.1)
 
     def forward(self, x):
         b, n, _ = x.shape
@@ -124,7 +125,7 @@ class myAttention(nn.Module):
         )
 
         dots = torch.einsum('bhid,bhjd->bhij', q, k) * self.scale
-        attn = dots.softmax(dim=-1)
+        attn = self.attn_drop(dots.softmax(dim=-1))
 
         out = torch.einsum('bhij,bhjd->bhid', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
