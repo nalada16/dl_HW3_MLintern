@@ -125,8 +125,10 @@ class myAttention(nn.Module):
         # masked out for every query. This forces each query to redistribute
         # its full attention mass over a different subset of tokens each
         # step, encouraging broader/diverse token mixing rather than
-        # over-reliance on a few "shortcut" patches.
-        self.attn_drop_p = 0.4
+        # over-reliance on a few "shortcut" patches. Probe the optimum from
+        # the other side: p=0.35 (Exp88) was worse than p=0.4 (Exp87 keep),
+        # so try p=0.45 to map the curvature on the higher side of 0.4.
+        self.attn_drop_p = 0.45
 
         # zero-init the residual-branch output projection (Fixup/ReZero-style):
         # each block starts as an identity map, easing optimization in deep
