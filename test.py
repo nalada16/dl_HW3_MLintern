@@ -98,6 +98,16 @@ class myFFN(nn.Module):
         nn.init.zeros_(self.ffn[-1].weight)
         nn.init.zeros_(self.ffn[-1].bias)
 
+        # He/Kaiming-normal init (gain=sqrt(2)) for the first Linear, matched
+        # to the ReLU that follows it (zero-param: re-initializes the same
+        # weight tensor). PyTorch's nn.Linear default (kaiming_uniform_,
+        # a=sqrt(5)) is calibrated for a generic linear layer, not one
+        # immediately followed by ReLU -- it under-scales the pre-activation
+        # variance for this use. A properly variance-matched init lets the
+        # FFN branch (whose output projection starts at zero, Fixup-style)
+        # develop a more informative hidden representation from epoch 0.
+        nn.init.kaiming_normal_(self.ffn[0].weight, nonlinearity='relu')
+
     def forward(self, x):
         out = self.ffn(x)
         return out
