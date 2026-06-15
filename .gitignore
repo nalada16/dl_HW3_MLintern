@@ -1,2 +1,15 @@
-dataset/cifar-10-batches-py
-dataset/cifar-10-python.tar.gz
+# Python env
+.venv/
+__pycache__/
+*.pyc
+
+# CIFAR-10 data (auto-downloaded by torchvision)
+dataset/
+
+# Experiment artifacts (regenerated every run; must NOT be tracked, otherwise
+# `git reset --hard` on discard silently reverts these to stale content)
+results.tsv
+run.log
+submissions/
+r14725055_submission.pt
+r14725055_submission.csv
