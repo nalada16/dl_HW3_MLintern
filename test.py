@@ -119,7 +119,7 @@ class myFFN(nn.Module):
 # ║  DO NOT use torch.nn.MultiheadAttention()               ║
 # ╚══════════════════════════════════════════════════════════╝
 class myAttention(nn.Module):
-    def __init__(self, input_dim, heads, head_dim):
+    def __init__(self, input_dim, heads, head_dim, attn_drop_p=0.45):
         super().__init__()
         self.heads = heads
         self.head_dim = head_dim
@@ -135,10 +135,11 @@ class myAttention(nn.Module):
         # masked out for every query. This forces each query to redistribute
         # its full attention mass over a different subset of tokens each
         # step, encouraging broader/diverse token mixing rather than
-        # over-reliance on a few "shortcut" patches. Probe the optimum from
-        # the other side: p=0.35 (Exp88) was worse than p=0.4 (Exp87 keep),
-        # so try p=0.45 to map the curvature on the higher side of 0.4.
-        self.attn_drop_p = 0.45
+        # over-reliance on a few "shortcut" patches. p=0.45 (averaged across
+        # layers) was the global optimum on a uniform grid; this experiment
+        # replaces the uniform rate with a depth-dependent schedule (passed
+        # in by myTransformer) while keeping the same average.
+        self.attn_drop_p = attn_drop_p
 
         # zero-init the residual-branch output projection (Fixup/ReZero-style):
         # each block starts as an identity map, easing optimization in deep
@@ -179,11 +180,20 @@ class myTransformer(nn.Module):
 
         num_layers = 9  # ← 可調整層數
 
+        # Depth-dependent DropAttention schedule (zero-param): early layers
+        # extract low-level features that every subsequent layer depends on,
+        # so dropping too much of their attention mass is costly; deeper
+        # layers operate on an already-refined residual stream and are more
+        # redundant, so they can tolerate a higher drop rate. Linearly ramp
+        # attn_drop_p from 0.35 (layer 0) to 0.55 (layer 8), keeping the
+        # same average (0.45) as the uniform-rate optimum found previously.
+        attn_drop_ps = [0.35 + 0.025 * i for i in range(num_layers)]
+
         self.layers = nn.ModuleList([])
-        for _ in range(num_layers):
+        for i in range(num_layers):
             self.layers.append(nn.ModuleList([
                 nn.LayerNorm(dim),
-                myAttention(dim, heads, dim_head),
+                myAttention(dim, heads, dim_head, attn_drop_p=attn_drop_ps[i]),
                 nn.Dropout(0.1),
                 nn.LayerNorm(dim),
                 myFFN(dim, mlp_dim),
